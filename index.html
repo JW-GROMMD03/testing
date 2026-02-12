@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5">
+    <title>entertainMAX · spinning disk · voice search · history panel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/addons/p5.sound.min.js"></script>
+    <style>
+        /* FULL GLOBAL STYLES */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', 'Roboto', system-ui, sans-serif;
+        }
+
+        :root {
+            --primary: #ff3b5c;
+            --primary-glow: rgba(255, 59, 92, 0.4);
+            --dark-bg: #0a0c0f;
+            --dark-surface: #1a1e24;
+            --dark-card: #151a1f;
+            --dark-border: #2a3138;
+            --text-light: #f0f4fa;
+            --text-dim: #b0b8c2;
+            --accent-blue: #2f8cff;
+            --accent-green: #2bc48a;
+            --accent-purple: #8a6eff;
+            --light-bg: #f5f7fb;
+            --light-surface: #ffffff;
+            --light-text: #121417;
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--text-light);
+            transition: background 0.3s, color 0.2s;
+            background-image: radial-gradient(circle at 20% 30%, rgba(255, 59, 92, 0.08) 0%, transparent 30%),
+                              radial-gradient(circle at 90% 70%, rgba(47, 140, 255, 0.06) 0%, transparent 35%);
+            overflow-x: hidden;
+        }
+
+        body.light-mode {
+            background-color: var(--light-bg);
+            color: var(--light-text);
+            background-image: radial-gradient(circle at 20% 30%, rgba(255, 59, 92, 0.03) 0%, transparent 30%),
+                              radial-gradient(circle at 90% 70%, rgba(47, 140, 255, 0.03) 0%, transparent 35%);
+        }
+
+        /* p5 canvas – fluid background */
+        #p5-canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* ===== HEADER with settings & profile ===== */
+        #header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            height: 70px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(10, 12, 15, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            z-index: 1000;
+        }
+        body.light-mode #header {
+            background: rgba(255,255,255,0.7);
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        .logo { display: flex; align-items: center; gap: 6px; }
+        .logo-icon { color: var(--primary); font-size: 32px; filter: drop-shadow(0 0 8px var(--primary-glow)); }
+        .logo-text { font-size: 22px; font-weight: 700; background: linear-gradient(135deg, #fff, #e0e6ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.5px; }
+        body.light-mode .logo-text { background: linear-gradient(135deg, #1a1e24, #2c3e50); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .header-center { flex: 1; max-width: 600px; margin: 0 30px; position: relative; }
+        .search-container {
+            display: flex;
+            background: rgba(255,255,255,0.06);
+            border-radius: 60px;
+            border: 1px solid rgba(255,255,255,0.08);
+            transition: 0.2s;
+        }
+        .search-container:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(255,59,92,0.2); }
+        .search-box {
+            flex: 1;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 16px;
+            outline: none;
+        }
+        body.light-mode .search-box { color: black; }
+        body.light-mode .search-container { background: rgba(0,0,0,0.03); border-color: rgba(0,0,0,0.08); }
+        .search-btn { background: transparent; border: none; padding: 0 22px; color: var(--text-dim); border-radius: 0 60px 60px 0; cursor: pointer; }
+        .search-btn:hover { color: white; }
+        body.light-mode .search-btn { color: #555; }
+
+        /* search history dropdown */
+        .search-history-dropdown {
+            position: absolute;
+            top: 60px;
+            left: 0;
+            width: 100%;
+            background: var(--dark-surface);
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5);
+            z-index: 1100;
+            display: none;
+            overflow: hidden;
+        }
+        body.light-mode .search-history-dropdown {
+            background: white;
+            border: 1px solid rgba(0,0,0,0.1);
+            color: black;
+        }
+        .search-history-dropdown.show {
+            display: block;
+        }
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            padding: 14px 18px;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            color: var(--text-dim);
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .clear-history-btn {
+            background: transparent;
+            border: none;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .history-list {
+            list-style: none;
+            padding: 8px 0;
+        }
+        .history-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 18px;
+            gap: 14px;
+            cursor: pointer;
+            transition: 0.15s;
+            color: var(--text-light);
+        }
+        body.light-mode .history-item { color: #121212; }
+        .history-item:hover {
+            background: rgba(255,59,92,0.15);
+        }
+        .history-item i {
+            color: var(--primary);
+            width: 20px;
+        }
+
+        .voice-btn, .upload-btn, .notification-btn, .settings-btn {
+            background: rgba(255,255,255,0.04);
+            border: none;
+            color: white;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            margin-left: 10px;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+        body.light-mode .voice-btn, body.light-mode .upload-btn, body.light-mode .notification-btn, body.light-mode .settings-btn {
+            background: rgba(0,0,0,0.03);
+            color: #222;
+        }
+        .voice-btn:hover, .upload-btn:hover, .notification-btn:hover, .settings-btn:hover {
+            background: var(--primary);
+            color: black;
+        }
+        .user-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #ff3b5c, #ff9e5e);
+            margin-left: 12px;
+            border: 2px solid rgba(255,255,255,0.2);
+            cursor: pointer;
+        }
+
+        /* ===== SIDEBAR – all page links + HISTORY PANEL ===== */
+        #sidebar {
+            width: 260px;
+            position: fixed;
+            top: 70px;
+            left: 0;
+            bottom: 0;
+            background: rgba(10, 12, 15, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-right: 1px solid rgba(255,255,255,0.05);
+            padding: 24px 12px;
+            overflow-y: auto;
+            z-index: 900;
+            transition: background 0.3s, transform 0.3s;
+        }
+        body.light-mode #sidebar {
+            background: rgba(255,255,255,0.7);
+            border-right: 1px solid rgba(0,0,0,0.05);
+        }
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 18px;
+            color: var(--text-dim);
+            border-radius: 12px;
+            margin-bottom: 6px;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+        body.light-mode .sidebar-item { color: #2c3e50; }
+        .sidebar-item i { width: 28px; font-size: 1.2rem; }
+        .sidebar-item:hover { background: rgba(255,59,92,0.15); color: white; }
+        body.light-mode .sidebar-item:hover { background: rgba(255,59,92,0.1); color: black; }
+        .sidebar-item.active {
+            background: var(--primary);
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 8px 18px rgba(255,59,92,0.3);
+        }
+        .sidebar-section { padding: 20px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        body.light-mode .sidebar-section { border-bottom: 1px solid rgba(0,0,0,0.05); }
+        .sidebar-title { 
+            padding: 0 18px 10px; 
+            font-size: 13px; 
+            text-transform: uppercase; 
+            letter-spacing: 1.5px; 
+            color: #808a94;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        /* SIDEBAR HISTORY PANEL */
+        .sidebar-history-list {
+            list-style: none;
+            padding: 0;
+            margin-top: 5px;
+        }
+        .sidebar-history-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 18px;
+            gap: 12px;
+            cursor: pointer;
+            transition: 0.15s;
+            color: var(--text-dim);
+            border-radius: 12px;
+            margin-bottom: 2px;
+            font-size: 14px;
+        }
+        .sidebar-history-item:hover {
+            background: rgba(255,59,92,0.15);
+            color: white;
+        }
+        .sidebar-history-item i {
+            color: var(--primary);
+            width: 20px;
+            font-size: 0.9rem;
+        }
+        .sidebar-clear-history {
+            background: transparent;
+            border: 1px solid rgba(255,59,92,0.3);
+            color: var(--primary);
+            padding: 6px 12px;
+            border-radius: 30px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .sidebar-clear-history:hover {
+            background: var(--primary);
+            color: black;
+            border-color: var(--primary);
+        }
+        .empty-history-message {
+            padding: 16px 18px;
+            color: var(--text-dim);
+            font-size: 13px;
+            text-align: center;
+            font-style: italic;
+        }
+
+        /* ===== MAIN PANEL ===== */
+        #main-content {
+            margin-left: 260px;
+            margin-top: 70px;
+            padding: 28px 32px;
+            transition: margin-left 0.3s;
+        }
+        .page-section { margin-bottom: 48px; }
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .section-title {
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff, #b8c6db);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        body.light-mode .section-title { background: linear-gradient(135deg, #1e2a3a, #2c3e50); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        /* VIDEO GRID – with cover images and hover preview */
+        .videos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 30px 20px;
+        }
+        .video-card {
+            background: var(--dark-card);
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.03);
+            transition: all 0.25s cubic-bezier(0.2,0,0,1);
+            cursor: pointer;
+            position: relative;
+            animation: cardRise 0.6s ease forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        @keyframes cardRise {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        body.light-mode .video-card { background: white; border-color: rgba(0,0,0,0.05); }
+        .video-card:hover { transform: scale(1.01) translateY(-6px); background: #1e252c; border-color: rgba(255,59,92,0.4); box-shadow: 0 20px 30px -6px rgba(0,0,0,0.7); }
+        .video-thumbnail {
+            position: relative;
+            width: 100%;
+            height: 160px;
+            background: #1f2a33;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .video-thumbnail img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s;
+        }
+        .video-card:hover .video-thumbnail img { transform: scale(1.07); }
+        .hover-preview-video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+        .video-card:hover .hover-preview-video { display: block; }
+        .video-duration {
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(2px);
+            padding: 4px 10px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .audio-badge {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: var(--accent-purple);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 2px 10px rgba(138,110,255,0.5);
+        }
+        .video-details {
+            padding: 16px;
+            display: flex;
+            gap: 14px;
+        }
+        .channel-avatar {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: linear-gradient(145deg, #ff3b5c, #ff8e53);
+        }
+        .video-info { flex: 1; }
+        .video-title {
+            font-weight: 600;
+            font-size: 15px;
+            line-height: 1.4;
+            margin-bottom: 6px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            color: white;
+        }
+        body.light-mode .video-title { color: #121212; }
+        .channel-name { color: var(--text-dim); font-size: 13px; font-weight: 500; margin-bottom: 3px; }
+        .video-stats { color: #8f9aa5; font-size: 12px; }
+
+        /*SPINNING DISK ANIMATION – VINYL RECORD  */
+        .animation-stage {
+            width: 100%;
+            height: 280px;
+            background: rgba(0,0,0,0.4);
+            border-radius: 28px;
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(255,59,92,0.3);
+        }
+        .spinning-disk-container {
+            position: relative;
+            width: 240px;
+            height: 240px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .vinyl-record {
+            width: 220px;
+            height: 220px;
+            background: radial-gradient(circle at 30% 30%, #444, #0a0a0a);
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(0,0,0,0.9), inset 0 0 40px rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 10px solid #1a1a1a;
+            position: relative;
+            animation: spin 4s linear infinite !important;
+        }
+        .vinyl-record::before {
+            content: '';
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: radial-gradient(circle, #ff3b5c, #8a1f2f);
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(255,59,92,0.9);
+            border: 6px solid rgba(255,255,255,0.2);
+        }
+        .vinyl-record::after {
+            content: '';
+            position: absolute;
+            width: 26px;
+            height: 26px;
+            background: radial-gradient(circle, #fff, #aaa);
+            border-radius: 50%;
+            box-shadow: 0 0 20px white;
+            border: 2px solid rgba(0,0,0,0.3);
+        }
+        
+        .vinyl-record .groove {
+            position: absolute;
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            border: 2px dashed rgba(255,255,255,0.1);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .vinyl-record .groove2 {
+            width: 100px;
+            height: 100px;
+            border: 2px dashed rgba(255,255,255,0.08);
+        }
+        .disk-label {
+            position: absolute;
+            bottom: -40px;
+            color: white;
+            font-size: 20px;
+            font-weight: 700;
+            background: rgba(255,59,92,0.3);
+            padding: 10px 32px;
+            border-radius: 60px;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.3);
+            letter-spacing: 3px;
+            text-shadow: 0 0 10px rgba(255,59,92,0.8);
+            animation: glow 2s infinite alternate;
+        }
+        @keyframes glow {
+            from { box-shadow: 0 0 10px rgba(255,59,92,0.3); }
+            to { box-shadow: 0 0 25px rgba(255,59,92,0.8); }
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Voice listening indicator */
+        .listening-indicator {
+            position: fixed;
+            top: 90px;
+            right: 30px;
+            background: rgba(255,59,92,0.25);
+            backdrop-filter: blur(12px);
+            padding: 14px 28px;
+            border-radius: 60px;
+            border: 1px solid rgba(255,59,92,0.7);
+            color: white;
+            display: none;
+            align-items: center;
+            gap: 14px;
+            z-index: 1500;
+            font-weight: 600;
+            box-shadow: 0 0 30px rgba(255,59,92,0.3);
+        }
+        .listening-indicator.active {
+            display: flex;
+        }
+        .pulse {
+            width: 14px;
+            height: 14px;
+            background: #ff3b5c;
+            border-radius: 50%;
+            animation: pulse 1s infinite;
+            box-shadow: 0 0 15px #ff3b5c;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.5); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        /* ===== VIDEO PLAYER MODAL – FIXED FOR KINESCOPE ===== */
+        .video-player-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            backdrop-filter: blur(20px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .video-player-container {
+            width: 85%;
+            max-width: 1300px;
+            background: #0e1217;
+            border-radius: 32px;
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.7);
+            overflow: hidden;
+        }
+        .video-player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 26px;
+            background: rgba(0,0,0,0.3);
+        }
+        .video-player-title {
+            font-weight: 600;
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, #fff, #c0c6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .close-player {
+            background: rgba(255,255,255,0.08);
+            border: none;
+            color: white;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .close-player:hover {
+            background: var(--primary);
+            color: black;
+        }
+        .video-player {
+            position: relative;
+            width: 100%;
+            background: black;
+            height: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #video-player-wrapper {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        #video-player-wrapper iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+        .video-player video {
+            width: 100%;
+            height: 100%;
+            background: black;
+            outline: none;
+        }
+        
+        .extra-control-bar {
+            display: flex;
+            align-items: center;
+            padding: 14px 26px;
+            background: #0c0f13;
+            gap: 22px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        .extra-btn {
+            background: transparent;
+            border: none;
+            color: #eef4ff;
+            font-size: 1.2rem;
+            padding: 8px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .extra-btn:hover {
+            background: var(--primary);
+            color: black;
+        }
+        .speed-menu {
+            position: relative;
+            display: inline-block;
+        }
+        .speed-dropdown {
+            position: absolute;
+            bottom: 40px;
+            left: 0;
+            background: #1f272f;
+            border-radius: 18px;
+            padding: 10px 0;
+            min-width: 120px;
+            box-shadow: 0 12px 28px black;
+            display: none;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .speed-dropdown.show {
+            display: block;
+        }
+        .speed-option {
+            padding: 10px 22px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .speed-option:hover, .speed-option.active {
+            background: var(--primary);
+            color: black;
+        }
+        .loading {
+            grid-column: 1/-1;
+            text-align: center;
+            padding: 40px;
+            display: none;
+        }
+        .loading.show { display: block; }
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid rgba(255,59,92,0.2);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s infinite;
+            margin: 0 auto 16px;
+        }
+
+        /* ===== SETTINGS / PROFILE MODAL ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(6px);
+            z-index: 3000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .settings-panel {
+            background: #1a1e24;
+            width: 420px;
+            border-radius: 32px;
+            padding: 32px;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+        }
+        body.light-mode .settings-panel { background: white; color: black; border: 1px solid #ddd; }
+        .settings-panel h2 { margin-bottom: 24px; }
+        .mode-toggle, .profile-edit {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        body.light-mode .mode-toggle, body.light-mode .profile-edit { border-bottom: 1px solid rgba(0,0,0,0.1); }
+        .soon-badge {
+            background: var(--primary);
+            padding: 6px 14px;
+            border-radius: 60px;
+            font-size: 13px;
+            color: white;
+        }
+        #close-settings {
+            margin-top: 32px; 
+            width: 100%; 
+            padding: 12px; 
+            background: transparent; 
+            border: 1px solid rgba(255,255,255,0.2); 
+            border-radius: 40px; 
+            color: white;
+            cursor: pointer;
+        }
+        body.light-mode #close-settings { border: 1px solid #aaa; color: black; }
+
+        @media (max-width: 1000px) {
+            #sidebar { transform: translateX(-100%); }
+            #main-content { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+    <!-- p5 canvas – fluid background -->
+    <div id="p5-canvas-container"></div>
+
+    <!-- HEADER -->
+    <header id="header">
+        <div style="display:flex; align-items:center;">
+            <button class="menu-btn" id="menu-toggle" style="background:none; border:none; color:white; font-size:1.5rem; margin-right:10px;">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="logo">
+                <i class="fab fa-youtube logo-icon"></i>
+                <span class="logo-text">entertainMAX</span>
+            </div>
+        </div>
+        <div class="header-center">
+            <div class="search-container">
+                <input type="text" class="search-box" id="search-box" placeholder="Search videos, music, podcasts..." autocomplete="off">
+                <button class="search-btn" id="search-btn"><i class="fas fa-search"></i></button>
+            </div>
+            <!-- SEARCH HISTORY DROPDOWN -->
+            <div id="search-history-dropdown" class="search-history-dropdown">
+                <div class="history-header">
+                    <span><i class="fas fa-history"></i> Recent searches</span>
+                    <button id="clear-history-btn" class="clear-history-btn">Clear</button>
+                </div>
+                <ul id="history-list" class="history-list">
+                    <!-- dynamic history items appear here -->
+                </ul>
+            </div>
+        </div>
+        <div style="display:flex; align-items:center;">
+            <button class="voice-btn" id="voice-search"><i class="fas fa-microphone"></i></button>
+            <button class="upload-btn" id="upload-btn"><i class="fas fa-cloud-upload-alt"></i></button>
+            <button class="settings-btn" id="settings-btn"><i class="fas fa-cog"></i></button>
+            <div class="user-avatar" id="profile-avatar"></div>
+        </div>
+    </header>
+
+    <!-- VOICE LISTENING INDICATOR -->
+    <div id="listening-indicator" class="listening-indicator">
+        <span class="pulse"></span>
+        <span>Listening... speak now</span>
+    </div>
+
+    <!-- SIDEBAR with ADDED HISTORY PANEL -->
+    <aside id="sidebar">
+        <div class="sidebar-section">
+            <a href="#" class="sidebar-item active" data-page="home"><i class="fas fa-home"></i> Home</a>
+            <a href="#" class="sidebar-item" data-page="trending"><i class="fas fa-fire"></i> Trending</a>
+            <a href="#" class="sidebar-item" data-page="videos"><i class="fas fa-video"></i> Videos</a>
+            <a href="#" class="sidebar-item" data-page="audio"><i class="fas fa-headphones-alt"></i> Audio</a>
+            <a href="#" class="sidebar-item" data-page="podcasts"><i class="fas fa-podcast"></i> Podcasts</a>
+            <a href="#" class="sidebar-item" data-page="ai-tech"><i class="fas fa-robot"></i> AI & Tech</a>
+        </div>
+        <div class="sidebar-section">
+            <div class="sidebar-title">Subscriptions</div>
+            <a href="#" class="sidebar-item" data-page="subscriptions"><i class="fas fa-circle" style="color:#ff3b5c;"></i> OBAINO MOVIES</a>
+            <a href="#" class="sidebar-item" data-page="subscriptions"><i class="fas fa-circle" style="color:#2bc48a;"></i> Hollywood Express</a>
+            <a href="#" class="sidebar-item" data-page="subscriptions"><i class="fas fa-circle" style="color:#8a6eff;"></i> KiloCode</a>
+            <a href="#" class="sidebar-item" data-page="subscriptions"><i class="fas fa-circle" style="color:#ffb347;"></i> Nollywood TV</a>
+        </div>
+        <div class="sidebar-section">
+            <div class="sidebar-title">EXPLORE</div>
+            <a href="#" class="sidebar-item" data-page="music"><i class="fas fa-music"></i> Music</a>
+            <a href="#" class="sidebar-item" data-page="gaming"><i class="fas fa-gamepad"></i> Gaming</a>
+            <a href="#" class="sidebar-item" data-page="movies"><i class="fas fa-film"></i> Movies</a>
+            <a href="#" class="sidebar-item" data-page="football"><i class="fas fa-futbol"></i> Football</a>
+        </div>
+        
+        <!-- ===== SIDEBAR SEARCH HISTORY PANEL ===== -->
+        <div class="sidebar-section">
+            <div class="sidebar-title">
+                <span><i class="fas fa-history"></i> Search History</span>
+                <button id="sidebar-clear-history" class="sidebar-clear-history">Clear</button>
+            </div>
+            <div id="sidebar-history-container">
+                <ul id="sidebar-history-list" class="sidebar-history-list"></ul>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main id="main-content">
+        <!-- SPINNING DISK ANIMATION STAGE  -->
+        <div id="animation-stage" class="animation-stage">
+            <div class="spinning-disk-container">
+                <div class="vinyl-record">
+                    <div class="groove"></div>
+                    <div class="groove groove2"></div>
+                </div>
+                <div class="disk-label">♫ NOW SPINNING</div>
+            </div>
+        </div>
+
+        <!-- Page content injected here -->
+        <div id="page-content"></div>
+
+        <!-- Loading spinner -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>loading more fire content...</p>
+        </div>
+    </main>
+
+    <!-- VIDEO PLAYER MODAL – FULL CONTROLS, FIXED FOR KINESCOPE -->
+    <div class="video-player-modal" id="video-player-modal">
+        <div class="video-player-container">
+            <div class="video-player-header">
+                <div class="video-player-title" id="player-title">Now playing</div>
+                <button class="close-player" id="close-player"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="video-player" id="video-player-wrapper">
+                <!-- This div will be completely replaced by either iframe or video element -->
+            </div>
+            <!-- EXTRA CONTROLS: PREV, NEXT, SPEED, FULLSCREEN, VOLUME, PROGRESS -->
+            <div class="extra-control-bar">
+                <button class="extra-btn" id="play-pause-extra"><i class="fas fa-play"></i></button>
+                <button class="extra-btn" id="prev-video-extra"><i class="fas fa-step-backward"></i></button>
+                <button class="extra-btn" id="next-video-extra"><i class="fas fa-step-forward"></i></button>
+                
+                <div style="flex:1; display:flex; align-items:center; gap:12px;">
+                    <span id="current-time-extra" style="color:#ddd; font-size:14px;">0:00</span>
+                    <div style="flex:1; height:5px; background:rgba(255,255,255,0.1); border-radius:5px; position:relative;">
+                        <div id="progress-filled-extra" style="width:0%; height:100%; background:var(--primary); border-radius:5px;"></div>
+                    </div>
+                    <span id="duration-extra" style="color:#ddd; font-size:14px;">0:00</span>
+                </div>
+
+                <div class="speed-menu">
+                    <button class="extra-btn" id="speed-btn-extra"><i class="fas fa-tachometer-alt"></i></button>
+                    <div class="speed-dropdown" id="speed-dropdown">
+                        <div class="speed-option" data-speed="0.5">0.5x</div>
+                        <div class="speed-option" data-speed="0.75">0.75x</div>
+                        <div class="speed-option active" data-speed="1">Normal</div>
+                        <div class="speed-option" data-speed="1.25">1.25x</div>
+                        <div class="speed-option" data-speed="1.5">1.5x</div>
+                        <div class="speed-option" data-speed="2">2x</div>
+                    </div>
+                </div>
+
+                <button class="extra-btn" id="volume-btn-extra"><i class="fas fa-volume-up"></i></button>
+                <button class="extra-btn" id="fullscreen-btn-extra"><i class="fas fa-expand"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS / PROFILE MODAL -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="settings-panel">
+            <h2><i class="fas fa-user-circle"></i> Profile & Settings</h2>
+            <div class="profile-edit">
+                <span>Edit profile</span>
+                <span class="soon-badge">soon</span>
+            </div>
+            <div class="mode-toggle">
+                <span><i class="fas fa-moon"></i> Dark / Light mode</span>
+                <button id="dark-light-toggle" style="background:var(--primary); border:none; color:white; padding:8px 20px; border-radius:40px;">Switch</button>
+            </div>
+            <div style="margin-top:24px;">
+                <span class="soon-badge">Sign in → coming soon</span>
+            </div>
+            <button id="close-settings">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // ---------- MEGA CONTENT DATABASE: VIDEOS + AUDIOS WITH COVERS ----------
+        // ALL COVER PICTURES ARE PRESERVED EXACTLY AS ORIGINAL
+        const videoLibrary = [
+            // NOLLYWOOD – 10 VIDEOS with cover photos - ALL WILL USE KINESCOPE
+            { id: 1, title: "Dirty Princess (2023) (Part 1)", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "Dirty Princess (2023) (Part 1) .mp4", cover: "Dirty.png", type: "video" },
+            { id: 2, title: "Kaduna Nzeogwu (2023) (Part 1)", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "Kaduna Nzeogwu (2023) (Part 1) .mp4", cover: "Kaduna.png", type: "video" },
+            { id: 3, title: "nigerian movies", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "nigerian movies.mp4", cover: "King asemota.png", type: "video" },
+            { id: 4, title: "Series_ Class Of Secrets", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "Series_ Class Of Secrets se_2ep.mp4", cover: "Class secrets.png", type: "video" },
+            { id: 5, title: "FIGHT FOR LOVE 1", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "FIGHT FOR LOVE 1.mp4", cover: "None of this is true.png", type: "video" },
+            { id: 6, title: "WHITE SPIRIT - LIZZY GOLD ONUWAJE - Latest Nigerian Movie", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "WHITE SPIRIT - LIZZY GOLD ONUWAJE - Latest Nigerian Movie.mp4", cover: "White.png", type: "video" },
+            { id: 7, title: "Twin Disaster-S1E", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "Twin Disaster-S1E1.mp4", cover: "Twin Disaster.png", type: "video" },
+            { id: 8, title: "21 Days With Snake (2022) (Part 1)", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "21 Days With Snake (2022) (Part 1).mp4", cover: "21 days with a snake.png", type: "video" },
+            { id: 9, title: "Series_ High School Magical", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "Series_ High School Magical.mp4", cover: "high school magical.png", type: "video" },
+            { id: 10, title: "Kaduna Nzeogwu (2023) (Part 1)", channel: "Nollywood TV", views: "1.8M", time: "00:37:07", category: "Nollywood", videoFile: "Kaduna Nzeogwu (2023) (Part 1) .mp4", cover: "Kaduna.png", type: "video" },
+            
+            // ACTION – 10 VIDEOS with covers - ALL WILL USE KINESCOPE
+            { id: 11, title: "Greenland", channel: "Action Flix", views: "9.2M", time: "1:37:59", category: "Action", videoFile: "greenland.mp4", cover: "greenland.png", type: "video" },
+            { id: 12, title: "Arrow", channel: "Action Arena", views: "11M", time: "00:42:16", category: "Action", videoFile: "Arrow.mp4", cover: "Arrow.png", type: "video" },
+            { id: 13, title: "Mad Max: Fury Road", channel: "Warner", views: "8.7M", time: "2:00:23", category: "Action", videoFile: "Mad Max_ Fury Road_360P.mp4", cover: "Mad max.png", type: "video" },
+            { id: 14, title: "Supergirl", channel: "Fox Action", views: "5.3M", time: "00:42:16", category: "Action", videoFile: "Supergirl.mp4", cover: "Super girl.png", type: "video" },
+            { id: 15, title: "The Raid 3", channel: "Action Asia", views: "4.8M", time: "1:35:34", category: "Action", videoFile: "The Raid 3.mp4", cover: "The raid 3.png", type: "video" },
+            { id: 16, title: "Wonder Woman", channel: "Universal", views: "15.3M", time: "2:21:16", category: "Action", videoFile: "Wonder Woman.mp4", cover: "Wonder woman.png", type: "video" },
+            { id: 17, title: "Top Gun: Maverick", channel: "Paramount", views: "13.2M", time: "2:10:15", category: "Action", videoFile: "Top Gun_ Maverick.mp4", cover: "Top gun.png", type: "video" },
+            { id: 18, title: "Gladiator 2", channel: "Epic", views: "6.1M", time: "2:28:00", category: "Action", videoFile: "Gladiator II.mp4", cover: "gladiator.png", type: "video" },
+            { id: 19, title: "Mission_ Impossible - Rogue Nation", channel: "MI", views: "9.8M", time: "2:11:33", category: "Action", videoFile: "Mission_ Impossible - Rogue Nation.mp4", cover: "Mission impossible.png", type: "video" },
+            { id: 20, title: "Black Panther: Wakanda Forever", channel: "Marvel", views: "14.2M", time: "2:41:18", category: "Action", videoFile: "Black Panther_ Wakanda Forever.mp4", cover: "panther.png", type: "video" },
+            
+            // GAMING – 10 VIDEOS - WILL USE LOCAL FILES (SMALL)
+            { id: 21, title: "eFootball 2026 Controller", channel: "GamingPro", views: "3.1M", time: "2:45", category: "Gaming", videoFile: "Controller.mp4", cover: "Controller.png", type: "video" },
+            { id: 22, title: "GTA VI – Official Gameplay", channel: "Rockstar", views: "45M", time: "0:23", category: "Gaming", videoFile: "GTA.mp4", cover: "GTA.png", type: "video" },
+            { id: 23, title: "FIFA 25 Career Mode", channel: "EA Sports", views: "2.7M", time: "01:05", category: "Gaming", videoFile: "FIFA.mp4", cover: "FIFA.png", type: "video" },
+            { id: 24, title: "Call of Duty MWIII", channel: "COD", views: "6.5M", time: "2:46", category: "Gaming", videoFile: "Call of duty.mp4", cover: "Call 1.png", type: "video" },
+            { id: 25, title: "Efootball English commentary", channel: "Efootball Mobile", views: "4.2M", time: "00:24", category: "Gaming", videoFile: "English.mp4", cover: "English.png", type: "video" },
+            { id: 26, title: "Efootball Spanish Commentary", channel: "Epic", views: "8.1M", time: "00:09", category: "Gaming", videoFile: "Spanish.mp4", cover: "Spanish.png", type: "video" },
+            { id: 27, title: "Call of Duty Mobile", channel: "Gaming Hub", views: "2.8M", time: "o:46", category: "Gaming", videoFile: "Call of duty mobile.mp4", cover: "Call 2.png", type: "video" },
+            { id: 28, title: "Efootball Arabic Commentary ", channel: "Efootball sports", views: "7.3M", time: "00:15", category: "Gaming", videoFile: "Commentary.mp4", cover: "Arabic.png", type: "video" },
+            { id: 29, title: "Saddest scene in COD", channel: "PlayStation", views: "5.9M", time: "01:02", category: "Gaming", videoFile: "Sad.mp4", cover: "Call 3.png", type: "video" },
+            { id: 30, title: "Peter Drury in Efootball", channel: "KONAMI", views: "6.7M", time: "00:48", category: "Gaming", videoFile: "Efootball.mp4", cover: "English.png", type: "video" },
+            
+            // FOOTBALL – 10 VIDEOS - WILL USE LOCAL FILES (SMALL)
+            { id: 31, title: "Mancity VS Liverpool EPL Highlights 2026", channel: "Football World", views: "12.2M", time: "3:50", category: "Football", videoFile: "Manchester City VS Liverpool 2-1, EPL highlights.mp4", cover: "Mancity.png", type: "video" },
+            { id: 32, title: "Manchester United VS Arsenal EPL highlights 2026", channel: "EPL", views: "18.5M", time: "1:30", category: "Football", videoFile: "Manchester United VS Arsenal  3-2, Highlights.mp4", cover: "Man U.png", type: "video" },
+            { id: 33, title: "Messi  Dribbles ", channel: "GOAT", views: "21M", time: "01:22", category: "Football", videoFile: "Messi.mp4", cover: "Messi.png", type: "video" },
+            { id: 34, title: "Atlanta VS Chelsea UCL highlights 2026", channel: "UEFA", views: "33M", time: "01:09", category: "Football", videoFile: "Atlanta Vs Chelsea UCL.mp4", cover: "Atlanta.png", type: "video" },
+            { id: 35, title: "Mbape At Real Madrid", channel: "LALIGA", views: "9.8M", time: "28:47", category: "Football", videoFile: "Mbape Goals.mp4", cover: "Mbape.png", type: "video" },
+            { id: 36, title: "PSG VS Inter Milan UCL Highlights", channel: "UEFA", views: "7.4M", time: "19:33", category: "Football", videoFile: "PSG VS Inter Milan UCL Highlights.mp4", cover: "PSG VS Inter.png", type: "video" },
+            { id: 37, title: "Haaland  Goals", channel: "City", views: "11.2M", time: "16:51", category: "Football", videoFile: "Kevin De Brune Passing.mp4", cover: "Harland.png", type: "video" },
+            { id: 38, title: "Pogba at Manchester United", channel: "EPL", views: "6.3M", time: "42:08", category: "Football", videoFile: "pogba_passing.mp4", cover: "pogba.png", type: "video" },
+            { id: 39, title: "Real Madrid VS Barcelona Matchday Highlights", channel: "LALIGA", views: "8.7M", time: "12:44", category: "Football", videoFile: "Eclassico.mp4", cover: "Elclassico.png", type: "video" },
+            { id: 40, title: "Messi  Dribbles ", channel: "GOAT", views: "21M", time: "01:22", category: "Football", videoFile: "Messi.mp4", cover: "Messi.png", type: "video" },
+        ];
+
+        // AUDIO LIBRARY – 8+ AUDIOS with cover photos - WILL USE LOCAL FILES
+        const audioLibrary = [
+            { id: 101, title: "LoFi hip hop radio – 24/7 beats", channel: "Lofi Girl", views: "22M", time: "2:22:18", category: "Music", videoFile: "Hip hop.mp3", cover: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=500", type: "audio" },
+            { id: 102, title: "Afrobeats 2026 Mix", channel: "Afro Vibes", views: "8.9M", time: "1:12:08", category: "Music", videoFile: "Afro beat.mp3", cover: "https://images.unsplash.com/photo-1500462918059-b1a0cb512f1d?w=500", type: "audio" },
+            { id: 103, title: "Podcast: Future of AI", channel: "Wired", views: "1.2M", time: "1:45:22", category: "Podcasts", videoFile: "Ai podcast.mp3", cover: "https://images.unsplash.com/photo-1589903308904-1010c2294adc?w=500", type: "audio" },
+            { id: 104, title: "Afro Beats 2026", channel: "Afro Vibe", views: "3.1M", time: "58:14", category: "Music", videoFile: "Afrobeats.mp3", cover: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?w=500", type: "audio" },
+            { id: 105, title: "Rush", channel: "Afro Beats", views: "4.3M", time: "03:05", category: "Music", videoFile: "Rush.mp3", cover: "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=500", type: "audio" },
+            { id: 106, title: "Tech Podcast: Training Artificial Intelligence", channel: "DeepMind", views: "890K", time: "00:01:09", category: "Podcasts", videoFile: "Ai Training podcast.mp3", cover: "https://images.unsplash.com/photo-1504270997636-07ddfbd48945?w=500", type: "audio" },
+            { id: 107, title: "Morning Hymns", channel: "Heavenly Nation", views: "6.2M", time: "00:13:47", category: "Music", videoFile: "Halleluhya Amen.mp3", cover: "https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=500", type: "audio" },
+            { id: 108, title: "Inspiration Podcast: 2026 Goal Setting", channel: "Motivation Hub", views: "2.2M", time: "00:01:44", category: "Podcasts", videoFile: "Goal Setting podcast.mp3", cover: "https://images.unsplash.com/photo-1527224857830-43a7acc85260?w=500", type: "audio" },
+        ];
+
+        // COMBINED CONTENT
+        const allContent = [...videoLibrary, ...audioLibrary];
+
+        // ---------- GLOBAL VARIABLES ----------
+        let currentPage = 'home';
+        let currentDisplayContent = [...allContent];
+        let currentPlayingIndex = 0;
+        const pageContentDiv = document.getElementById('page-content');
+        const animationStage = document.getElementById('animation-stage');
+        const sidebarItems = document.querySelectorAll('.sidebar-item[data-page]');
+        const modal = document.getElementById('video-player-modal');
+        const playerTitle = document.getElementById('player-title');
+        const closePlayer = document.getElementById('close-player');
+        const playPauseExtra = document.getElementById('play-pause-extra');
+        const prevBtn = document.getElementById('prev-video-extra');
+        const nextBtn = document.getElementById('next-video-extra');
+        const speedBtnExtra = document.getElementById('speed-btn-extra');
+        const speedDropdown = document.getElementById('speed-dropdown');
+        const volumeBtnExtra = document.getElementById('volume-btn-extra');
+        const fullscreenBtnExtra = document.getElementById('fullscreen-btn-extra');
+        const progressFill = document.getElementById('progress-filled-extra');
+        const currentTimeSpan = document.getElementById('current-time-extra');
+        const durationSpan = document.getElementById('duration-extra');
+        const loading = document.getElementById('loading');
+        const listeningIndicator = document.getElementById('listening-indicator');
+
+        // ---------- SEARCH HISTORY ----------
+        let searchHistory = JSON.parse(localStorage.getItem('entertainMAX_search_history')) || [];
+        const historyDropdown = document.getElementById('search-history-dropdown');
+        const historyList = document.getElementById('history-list');
+        const clearHistoryBtn = document.getElementById('clear-history-btn');
+        const searchBox = document.getElementById('search-box');
+        
+        // Sidebar history elements
+        const sidebarHistoryList = document.getElementById('sidebar-history-list');
+        const sidebarClearHistory = document.getElementById('sidebar-clear-history');
+
+        // save search term to history (no duplicates, max 8)
+        function addSearchToHistory(term) {
+            if (!term || term.trim() === '') return;
+            term = term.trim();
+            searchHistory = searchHistory.filter(t => t.toLowerCase() !== term.toLowerCase());
+            searchHistory.unshift(term);
+            if (searchHistory.length > 8) searchHistory.pop();
+            localStorage.setItem('entertainMAX_search_history', JSON.stringify(searchHistory));
+            renderSearchHistory();
+            renderSidebarHistory();
+        }
+
+        // render history dropdown
+        function renderSearchHistory() {
+            if (!historyList) return;
+            if (searchHistory.length === 0) {
+                historyList.innerHTML = '<li style="padding: 16px 18px; color: var(--text-dim); text-align: center;">No recent searches</li>';
+                return;
+            }
+            let html = '';
+            searchHistory.forEach(term => {
+                html += `<li class="history-item" data-term="${term}">
+                            <i class="fas fa-search"></i>
+                            <span>${term}</span>
+                        </li>`;
+            });
+            historyList.innerHTML = html;
+            document.querySelectorAll('.history-list .history-item').forEach(item => {
+                item.addEventListener('click', function(e) {
+                    const term = this.dataset.term;
+                    searchBox.value = term;
+                    performSearch(term);
+                    historyDropdown.classList.remove('show');
+                });
+            });
+        }
+
+        // Render sidebar history panel
+        function renderSidebarHistory() {
+            if (!sidebarHistoryList) return;
+            
+            if (searchHistory.length === 0) {
+                sidebarHistoryList.innerHTML = '<div class="empty-history-message"><i class="fas fa-search" style="opacity:0.5; margin-right:8px;"></i>No searches yet</div>';
+                return;
+            }
+            
+            let html = '';
+            searchHistory.forEach(term => {
+                html += `<li class="sidebar-history-item" data-term="${term}">
+                            <i class="fas fa-history"></i>
+                            <span>${term}</span>
+                        </li>`;
+            });
+            sidebarHistoryList.innerHTML = html;
+            
+            document.querySelectorAll('.sidebar-history-item').forEach(item => {
+                item.addEventListener('click', function(e) {
+                    const term = this.dataset.term;
+                    searchBox.value = term;
+                    performSearch(term);
+                });
+            });
+        }
+
+        // clear history
+        function clearSearchHistory() {
+            searchHistory = [];
+            localStorage.removeItem('entertainMAX_search_history');
+            renderSearchHistory();
+            renderSidebarHistory();
+        }
+
+        // show/hide dropdown
+        function toggleHistoryDropdown(show) {
+            if (!historyDropdown) return;
+            if (show && searchHistory.length > 0) {
+                historyDropdown.classList.add('show');
+            } else {
+                historyDropdown.classList.remove('show');
+            }
+        }
+
+        // ---------- VOICE SEARCH – WORKING SPEECH RECOGNITION ----------
+        function initVoiceSearch() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                console.warn('Speech recognition not supported');
+                alert('Your browser does not support voice search. Please use Chrome, Edge, or Safari.');
+                return;
+            }
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            recognition.lang = 'en-US';
+
+            const voiceBtn = document.getElementById('voice-search');
+            
+            voiceBtn.addEventListener('click', () => {
+                try {
+                    recognition.start();
+                    listeningIndicator.classList.add('active');
+                } catch (e) {
+                    console.log('Recognition already started');
+                }
+            });
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                document.getElementById('search-box').value = transcript;
+                listeningIndicator.classList.remove('active');
+                addSearchToHistory(transcript);
+                performSearch(transcript);
+            };
+
+            recognition.onerror = (event) => {
+                console.error('Speech recognition error', event.error);
+                listeningIndicator.classList.remove('active');
+                if (event.error === 'not-allowed') {
+                    alert('Microphone access denied. Please enable microphone access.');
+                }
+            };
+
+            recognition.onend = () => {
+                listeningIndicator.classList.remove('active');
+            };
+        }
+
+        // ---------- RENDER GRID (with cover photos) ----------
+        // ALL COVER PICTURES REMAIN UNCHANGED
+        function renderGrid(items) {
+            if (!items.length) return '<p style="padding:40px; text-align:center;">No content yet</p>';
+            let cards = '';
+            items.forEach((item, idx) => {
+                const gradient = item.type === 'audio' ? 'linear-gradient(145deg, #8a6eff, #5522cc)' : 'linear-gradient(145deg, #ff3b5c, #ff8a5c)';
+                const thumbUrl = item.cover || 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=500';
+                const badge = item.type === 'audio' ? '<span class="audio-badge"><i class="fas fa-headphones"></i> AUDIO</span>' : '';
+                const durationHtml = `<span class="video-duration">${item.time || '12:34'}</span>`;
+                const thumbnailHtml = item.type === 'audio' 
+                    ? `<div style="background:${gradient}; width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:48px; color:white;"><i class="fas fa-music"></i></div>` 
+                    : `<img src="${thumbUrl}" alt="${item.title}" loading="lazy">`;
+                
+                cards += `
+                    <div class="video-card" data-item='${JSON.stringify(item)}' data-index="${idx}">
+                        <div class="video-thumbnail">
+                            ${thumbnailHtml}
+                            ${badge}
+                            ${durationHtml}
+                            <video class="hover-preview-video" src="${item.videoFile || ''}" loop muted playsinline preload="none"></video>
+                        </div>
+                        <div class="video-details">
+                            <div class="channel-avatar" style="background: ${gradient};"></div>
+                            <div class="video-info">
+                                <div class="video-title">${item.title}</div>
+                                <div class="channel-name">${item.channel || 'Channel'}</div>
+                                <div class="video-stats">${item.views || '1.2M'} views • ${Math.floor(Math.random() * 7) + 1} days ago</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            return `<div class="videos-grid">${cards}</div>`;
+        }
+
+        function renderGenericGrid(title, items) {
+            return `<div class="page-section"><div class="section-header"><div class="section-title">${title}</div></div>${renderGrid(items)}</div>`;
+        }
+
+        // ---------- HOMEPAGE: NOLLYWOOD SECTION + MIXED CONTENT ----------
+        function renderHomeSections() {
+            const nollywoodVideos = videoLibrary.filter(v => v.category === 'Nollywood');
+            const otherVideos = videoLibrary.filter(v => v.category !== 'Nollywood');
+            const mixedRest = [...otherVideos, ...audioLibrary];
+            for (let i = mixedRest.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [mixedRest[i], mixedRest[j]] = [mixedRest[j], mixedRest[i]];
+            }
+            return `
+                <div class="page-section">
+                    <div class="section-header">
+                        <div class="section-title">🇳🇬 Nollywood – Latest Movies</div>
+                    </div>
+                    ${renderGrid(nollywoodVideos)}
+                </div>
+                <div class="page-section">
+                    <div class="section-header">
+                        <div class="section-title">🎬 For You – Mixed Reality</div>
+                    </div>
+                    ${renderGrid(mixedRest.slice(0, 20))}
+                </div>
+            `;
+        }
+
+        // ---------- PAGE RENDER ----------
+        function renderPage(pageId) {
+            currentPage = pageId;
+            sidebarItems.forEach(item => item.classList.remove('active'));
+            const activeLink = document.querySelector(`.sidebar-item[data-page="${pageId}"]`);
+            if (activeLink) activeLink.classList.add('active');
+
+            if (pageId === 'home') animationStage.style.display = 'flex'; else animationStage.style.display = 'none';
+
+            let html = '';
+            if (pageId === 'home') {
+                html = renderHomeSections();
+            } else if (pageId === 'trending') {
+                html = renderGenericGrid('🔥 Trending Now', allContent.filter((_,i)=> i%2===0).slice(0,14));
+            } else if (pageId === 'videos') {
+                html = renderGenericGrid('🎬 All Videos', videoLibrary.slice(0,20));
+            } else if (pageId === 'audio') {
+                html = renderGenericGrid('🎧 Audio & Music', audioLibrary.concat(audioLibrary).slice(0,14));
+            } else if (pageId === 'podcasts') {
+                html = renderGenericGrid('🎙️ Podcasts', allContent.filter(c => c.category === 'Podcasts' || (c.title && c.title.includes('Podcast'))).slice(0,10));
+            } else if (pageId === 'ai-tech') {
+                html = renderGenericGrid('🤖 AI & Technology', allContent.filter(c => c.category === 'AI/ML' || c.title.includes('AI') || c.title.includes('Tech')).slice(0,12));
+            } else if (pageId === 'music') {
+                html = renderGenericGrid('🎵 Music', allContent.filter(c => c.category === 'Music').slice(0,18));
+            } else if (pageId === 'gaming') {
+                html = renderGenericGrid('🕹️ Gaming', videoLibrary.filter(c => c.category === 'Gaming').slice(0,12));
+            } else if (pageId === 'movies') {
+                html = renderGenericGrid('🍿 Movies', videoLibrary.filter(c => c.category === 'Nollywood' || c.category === 'Action').slice(0,16));
+            } else if (pageId === 'football') {
+                html = renderGenericGrid('⚽ Football', videoLibrary.filter(c => c.category === 'Football').slice(0,12));
+            } else if (pageId === 'subscriptions') {
+                html = `<div style="padding:60px; text-align:center;"><i class="fas fa-bell" style="font-size:60px; opacity:0.5;"></i><h3 style="margin-top:20px;">Subscription feed — coming soon</h3><p style="margin-top:10px; color:var(--text-dim);">Your favorite channels will appear here</p></div>`;
+            }
+            pageContentDiv.innerHTML = html;
+            attachCardEvents();
+        }
+
+        // ---------- CARD EVENTS: HOVER PREVIEW + OPEN PLAYER ----------
+        function attachCardEvents() {
+            document.querySelectorAll('.video-card').forEach(card => {
+                const itemData = card.dataset.item ? JSON.parse(card.dataset.item) : null;
+                const hoverVideo = card.querySelector('.hover-preview-video');
+                if (hoverVideo) {
+                    card.addEventListener('mouseenter', () => {
+                        hoverVideo.play().catch(() => {});
+                    });
+                    card.addEventListener('mouseleave', () => {
+                        hoverVideo.pause();
+                        hoverVideo.currentTime = 0;
+                    });
+                }
+                card.addEventListener('click', (e) => {
+                    if (itemData) {
+                        openPlayerWithItem(itemData);
+                    }
+                });
+            });
+        }
+
+        // ---------- OPEN PLAYER – ALL NOLLYWOOD + ACTION VIDEOS USE KINESCOPE ----------
+        // ALL OTHER CONTENT USES LOCAL FILES
+        function openPlayerWithItem(item) {
+            playerTitle.innerText = item.title + ' • ' + (item.channel || 'entertainMAX');
+            
+            const wrapper = document.getElementById('video-player-wrapper');
+            
+            // ===== KINESCOPE EMBED MAP =====
+            // ONLY FOR NOLLYWOOD AND ACTION VIDEOS (LARGE FILES)
+            // REPLACE THESE IDs WITH YOUR ACTUAL KINESCOPE EMBED IDs
+            const kinescopeEmbeds = {
+                // NOLLYWOOD VIDEOS (10 films)
+                "Dirty Princess (2023) (Part 1)": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_1" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Kaduna Nzeogwu (2023) (Part 1)": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_2" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "nigerian movies": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_3" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Series_ Class Of Secrets": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_4" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "FIGHT FOR LOVE 1": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_5" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "WHITE SPIRIT - LIZZY GOLD ONUWAJE - Latest Nigerian Movie": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_6" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Twin Disaster-S1E": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_7" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "21 Days With Snake (2022) (Part 1)": '<iframe src="https://kinescope.io/i5fFDVz3GVr7X6hq4kbFrc" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Series_ High School Magical": '<iframe src="https://kinescope.com/embed/YOUR_NOLLYWOOD_ID_9" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                
+                // ACTION VIDEOS (10 films)
+                "Greenland": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_1" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Arrow": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_2" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Mad Max: Fury Road": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_3" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Supergirl": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_4" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "The Raid 3": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_5" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Wonder Woman": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_6" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Top Gun: Maverick": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_7" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Gladiator 2": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_8" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Mission_ Impossible - Rogue Nation": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_9" allow="autoplay; fullscreen" allowfullscreen></iframe>',
+                "Black Panther: Wakanda Forever": '<iframe src="https://kinescope.com/embed/YOUR_ACTION_ID_10" allow="autoplay; fullscreen" allowfullscreen></iframe>'
+            };
+            
+            const embedCode = kinescopeEmbeds[item.title];
+            
+            if (embedCode) {
+                // NOLLYWOOD OR ACTION VIDEO - USE KINESCOPE EMBED
+                wrapper.innerHTML = embedCode;
+                console.log('Playing Kinescope embed for:', item.title);
+            } else {
+                // ALL OTHER CONTENT - GAMING, FOOTBALL, AUDIO - USE LOCAL FILES
+                wrapper.innerHTML = '<video id="main-video-player" controls autoplay playsinline style="width:100%; height:100%;"><source src="' + (item.videoFile || 'greenland.mp4') + '" type="video/mp4"></video>';
+                const videoEl = document.getElementById('main-video-player');
+                if (videoEl) {
+                    videoEl.play().catch(e => console.log('Autoplay prevented:', e));
+                }
+            }
+            
+            modal.style.display = 'flex';
+        }
+
+        // ---------- VIDEO PLAYER CONTROLS ----------
+        function initPlayerListeners() {
+            playPauseExtra.addEventListener('click', ()=>{
+                const videoEl = document.getElementById('main-video-player');
+                if (videoEl) {
+                    if (videoEl.paused) videoEl.play(); else videoEl.pause();
+                }
+            });
+            
+            prevBtn.addEventListener('click', ()=>{
+                currentPlayingIndex = (currentPlayingIndex - 1 + currentDisplayContent.length) % currentDisplayContent.length;
+                openPlayerWithItem(currentDisplayContent[currentPlayingIndex]);
+            });
+            
+            nextBtn.addEventListener('click', ()=>{
+                currentPlayingIndex = (currentPlayingIndex + 1) % currentDisplayContent.length;
+                openPlayerWithItem(currentDisplayContent[currentPlayingIndex]);
+            });
+            
+            closePlayer.addEventListener('click', ()=>{
+                modal.style.display = 'none';
+                const wrapper = document.getElementById('video-player-wrapper');
+                wrapper.innerHTML = '';
+            });
+            
+            speedBtnExtra.addEventListener('click', (e) => {
+                e.stopPropagation();
+                speedDropdown.classList.toggle('show');
+            });
+            
+            document.querySelectorAll('.speed-option').forEach(opt => {
+                opt.addEventListener('click', (e) => {
+                    const speed = parseFloat(e.target.dataset.speed);
+                    const videoEl = document.getElementById('main-video-player');
+                    if (videoEl) videoEl.playbackRate = speed;
+                    document.querySelectorAll('.speed-option').forEach(o => o.classList.remove('active'));
+                    e.target.classList.add('active');
+                    speedDropdown.classList.remove('show');
+                });
+            });
+            
+            fullscreenBtnExtra.addEventListener('click', () => {
+                if (!document.fullscreenElement) {
+                    document.querySelector('.video-player-container').requestFullscreen();
+                } else {
+                    document.exitFullscreen();
+                }
+            });
+            
+            volumeBtnExtra.addEventListener('click', ()=>{
+                const videoEl = document.getElementById('main-video-player');
+                if (videoEl) {
+                    videoEl.muted = !videoEl.muted;
+                    volumeBtnExtra.innerHTML = videoEl.muted ? '<i class="fas fa-volume-mute"></i>' : '<i class="fas fa-volume-up"></i>';
+                }
+            });
+            
+            document.addEventListener('click', (e) => {
+                if (!speedBtnExtra.contains(e.target) && !speedDropdown.contains(e.target)) {
+                    speedDropdown.classList.remove('show');
+                }
+            });
+        }
+
+        // ---------- P5.JS BACKGROUND ----------
+        const p5sketch = (sketch) => {
+            sketch.setup = () => {
+                let canvas = sketch.createCanvas(window.innerWidth, window.innerHeight);
+                canvas.position(0,0);
+                canvas.style('z-index', '-1');
+                sketch.colorMode(sketch.HSB);
+            };
+            sketch.draw = () => {
+                sketch.clear();
+                for (let i = 0; i < 10; i++) {
+                    sketch.fill((sketch.frameCount * 0.2 + i * 30) % 360, 70, 20, 0.03);
+                    sketch.noStroke();
+                    sketch.circle(
+                        sketch.width * (0.1 + (i * 0.1)) + sketch.sin(sketch.frameCount * 0.02 + i) * 40,
+                        sketch.height * (0.2 + (i % 4) * 0.15) + sketch.cos(sketch.frameCount * 0.03 + i) * 30,
+                        280 + sketch.sin(sketch.frameCount * 0.01 + i) * 60
+                    );
+                }
+            };
+            sketch.windowResized = () => {
+                sketch.resizeCanvas(window.innerWidth, window.innerHeight);
+            };
+        };
+        new p5(p5sketch, 'p5-canvas-container');
+
+        // ---------- SETTINGS MODAL ----------
+        const settingsModal = document.getElementById('settings-modal');
+        document.getElementById('settings-btn').addEventListener('click', ()=> settingsModal.style.display = 'flex');
+        document.getElementById('profile-avatar').addEventListener('click', ()=> settingsModal.style.display = 'flex');
+        document.getElementById('close-settings').addEventListener('click', ()=> settingsModal.style.display = 'none');
+        document.getElementById('dark-light-toggle').addEventListener('click', ()=>{
+            document.body.classList.toggle('light-mode');
+        });
+
+        // ---------- SIDEBAR NAVIGATION ----------
+        sidebarItems.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const page = link.dataset.page;
+                renderPage(page);
+            });
+        });
+
+        // ---------- MENU TOGGLE ----------
+        document.getElementById('menu-toggle').addEventListener('click', ()=>{
+            const sb = document.getElementById('sidebar');
+            sb.style.transform = sb.style.transform === 'translateX(-100%)' ? 'translateX(0)' : 'translateX(-100%)';
+        });
+
+        // ---------- SEARCH (with history save) ----------
+        function performSearch(queryText) {
+            let q = queryText || document.getElementById('search-box').value.trim();
+            if (typeof q !== 'string') q = '';
+            q = q.trim().toLowerCase();
+            
+            if (!q) {
+                currentDisplayContent = [...allContent];
+                renderPage('home');
+            } else {
+                addSearchToHistory(q);
+                
+                currentDisplayContent = allContent.filter(c => 
+                    c.title.toLowerCase().includes(q) || 
+                    (c.channel && c.channel.toLowerCase().includes(q)) ||
+                    (c.category && c.category.toLowerCase().includes(q))
+                );
+                pageContentDiv.innerHTML = renderGenericGrid(`🔍 Search: "${q}"`, currentDisplayContent);
+                attachCardEvents();
+            }
+            historyDropdown.classList.remove('show');
+        }
+        
+        document.getElementById('search-btn').addEventListener('click', () => performSearch());
+        searchBox.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') performSearch();
+        });
+        
+        searchBox.addEventListener('focus', () => {
+            renderSearchHistory();
+            toggleHistoryDropdown(true);
+        });
+        
+        document.addEventListener('click', function(e) {
+            if (!searchBox.contains(e.target) && !historyDropdown.contains(e.target)) {
+                historyDropdown.classList.remove('show');
+            }
+        });
+        
+        if (clearHistoryBtn) {
+            clearHistoryBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                clearSearchHistory();
+                renderSearchHistory();
+            });
+        }
+        
+        // Sidebar clear history button
+        if (sidebarClearHistory) {
+            sidebarClearHistory.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearSearchHistory();
+            });
+        }
+
+        // ---------- UPLOAD MOCK ----------
+        document.getElementById('upload-btn').addEventListener('click', ()=> alert('🎬 Upload feature – coming soon!'));
+
+        // ---------- INFINITE SCROLL SIMULATION ----------
+        window.addEventListener('scroll', ()=>{
+            if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 300) {
+                if (!loading.classList.contains('show')) {
+                    loading.classList.add('show');
+                    setTimeout(()=>{
+                        loading.classList.remove('show');
+                    }, 1500);
+                }
+            }
+        });
+
+        // ---------- INITIAL LOAD ----------
+        window.addEventListener('DOMContentLoaded', ()=>{
+            renderPage('home');
+            initPlayerListeners();
+            initVoiceSearch();
+            renderSearchHistory();
+            renderSidebarHistory();
+        });
+    </script>
+</body>
+</html>
